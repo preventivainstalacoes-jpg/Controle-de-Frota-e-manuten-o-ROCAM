@@ -480,8 +480,17 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       status: 'EM_PATRULHAMENTO',
     };
 
+    const cautelaVehicle = vehicles.find((v) => v.id === cautelaData.viaturaId);
+    if (!cautelaVehicle) {
+      console.error('Cautela bloqueada: viatura selecionada não encontrada na frota compartilhada.');
+      return false;
+    }
+    const cautelaUnitId = (cautelaVehicle.batalhao || '').toLocaleLowerCase().includes('mossor')
+      ? '3_cpm_rocam_mossoro'
+      : 'batalhao_rocam_natal';
+
     const { error } = await supabase.from('cautelas').insert({
-      id:newRecord.id,numero_termo:newRecord.numeroTermo,vehicle_id:newRecord.viaturaId,data_hora_saida:newRecord.dataHoraSaida,
+      id:newRecord.id,numero_termo:newRecord.numeroTermo,vehicle_id:newRecord.viaturaId,unit_id:cautelaUnitId,data_hora_saida:newRecord.dataHoraSaida,
       km_saida:newRecord.kmSaida,combustivel_saida:newRecord.combustivelSaida,condutor_nome:newRecord.condutorNome,condutor_re:newRecord.condutorRE,
       condutor_graduacao:newRecord.condutorGraduacao,encarregado_vtr:newRecord.encarregadoVtr,area_patrulhamento:newRecord.areaPatrulhamento||null,observacoes_saida:newRecord.observacoesSaida,
       checklist_saida:newRecord.checklistSaida||[],fotos_saida:newRecord.fotosAvariasSaida||[],status:newRecord.status
@@ -500,7 +509,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Cada AVARIA do checklist vira uma pendência permanente vinculada à viatura.
     // Não altera a situação operacional: registrar uma alteração não é dar baixa.
-    const vehicle = vehicles.find((v) => v.id === cautelaData.viaturaId);
+    const vehicle = cautelaVehicle;
     const flaggedItems = (newRecord.checklistSaida || []).filter((item) => !item.conforme);
     if (vehicle && flaggedItems.length > 0) {
       const [{ data: authData }, { data: existingIssues, error: issuesReadError }] = await Promise.all([
