@@ -133,7 +133,7 @@ export const MaterialBelicoPanel: React.FC = () => {
   };
 
   const addLine = () => setLines(prev=>[...prev,{material_item_id:'',quantity:1}]);
-  const updateLine = (index:number,field:keyof CautionLine,value:string|number) => setLines(prev=>prev.map((l,i)=>i===index?{...l,[field]:value}:l));
+  const updateLine = (index:number,field:'material_item_id'|'quantity',value:string|number) => setLines(prev=>prev.map((l,i)=>i===index?(field==='material_item_id'?{...l,material_item_id:String(value)}:{...l,quantity:Number(value)}):l));
 
   if(loading) return <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-8 text-center text-sm text-zinc-400">Carregando cadastro de material e militares...</div>;
 
