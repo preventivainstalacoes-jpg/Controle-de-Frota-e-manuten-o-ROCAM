@@ -38,9 +38,11 @@ import {
 
 interface FleetContextType {
   vehicles: Vehicle[];
+  allVehicles: Vehicle[];
   maintenanceRecords: MaintenanceRecord[];
   rules: MaintenanceRule[];
   cautelas: CautelaRecord[];
+  allCautelas: CautelaRecord[];
   activeTab: string;
   setActiveTab: (tab: string) => void;
   activeUnit: 'batalhao_rocam_natal' | '3_cpm_rocam_mossoro';
@@ -870,9 +872,11 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <FleetContext.Provider
       value={{
         vehicles: unitVehicles,
+        allVehicles: vehicles,
         maintenanceRecords: unitMaintenanceRecords,
         rules,
         cautelas: unitCautelas,
+        allCautelas: cautelas,
         activeTab,
         setActiveTab,
         activeUnit,
