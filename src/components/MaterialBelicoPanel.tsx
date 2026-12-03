@@ -25,7 +25,7 @@ const dateTime = (value?: string | null) => value ? new Date(value).toLocaleStri
 
 export const MaterialBelicoPanel: React.FC = () => {
   const { currentUser } = useAuth();
-  const isManager = currentUser?.role === 'ADMIN' || currentUser?.role === 'ADJUNTO';
+  const isManager = ['admin','adjunto'].includes(String(currentUser?.role || '').toLowerCase());
   const [unitId, setUnitId] = useState('');
   const [items, setItems] = useState<MaterialItem[]>([]);
   const [profiles, setProfiles] = useState<MilitaryProfile[]>([]);
