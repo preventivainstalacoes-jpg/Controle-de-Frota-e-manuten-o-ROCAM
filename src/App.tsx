@@ -30,6 +30,7 @@ function AppContent() {
     activeTab,
     setActiveTab,
     vehicles,
+    allVehicles,
     addVehicle,
     updateVehicle,
     markVehicleDown,
@@ -38,6 +39,7 @@ function AppContent() {
     addMaintenanceRecord,
     updateMaintenanceRecord,
     cautelas,
+    allCautelas,
     addCautela,
     finalizeDescautela,
     deleteCautela,
@@ -622,8 +624,8 @@ function AppContent() {
           setIsCautelaModalOpen(false);
           setVehicleForCautela(null);
         }}
-        vehicles={vehicles}
-        activeCautelas={cautelas}
+        vehicles={allVehicles}
+        activeCautelas={allCautelas}
         initialVehicleId={vehicleForCautela?.id}
         onSaveCautela={handleSaveCautela}
         onBaixarViatura={handleBaixarViaturaChecklist}
