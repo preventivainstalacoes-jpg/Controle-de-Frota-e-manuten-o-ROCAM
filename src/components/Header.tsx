@@ -28,7 +28,8 @@ import {
   User,
   ChevronDown,
   Lock,
-  MessageSquareShare
+  MessageSquareShare,
+  Package
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -115,6 +116,13 @@ export const Header: React.FC<HeaderProps> = ({
       allowedRoles: ['ADMIN', 'OPERADOR', 'ADJUNTO', 'MECANICO'],
     },
     {
+      id: 'material-belico',
+      label: 'Material Bélico',
+      icon: Package,
+      badge: undefined,
+      allowedRoles: ['ADMIN', 'OPERADOR', 'ADJUNTO', 'MECANICO'],
+    },
+    {
       id: 'pendencias',
       label: 'Pendências',
       icon: ClipboardCheck,
@@ -179,9 +187,9 @@ export const Header: React.FC<HeaderProps> = ({
   const currentRole = currentUser?.role || 'OPERADOR';
   // Operadores usam exclusivamente o fluxo de cautela/devolução e checklist.
   const navItems = isOperator
-    ? allNavItems.filter((item) => item.id === 'frota' || item.id === 'cautelas')
+    ? allNavItems.filter((item) => item.id === 'frota' || item.id === 'cautelas' || item.id === 'material-belico')
     : currentRole === 'ADJUNTO'
-      ? allNavItems.filter((item) => ['frota', 'cautelas', 'visao-adjunto', 'relatorio-diario', 'relatorio-mensal'].includes(item.id))
+      ? allNavItems.filter((item) => ['frota', 'cautelas', 'visao-adjunto', 'relatorio-diario', 'relatorio-mensal', 'material-belico'].includes(item.id))
       : allNavItems.filter((item) => item.allowedRoles.includes(currentRole));
 
   return (
