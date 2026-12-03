@@ -3,6 +3,7 @@ import { Vehicle, ChecklistItem, CautelaRecord, DamagePhoto } from '../types';
 import { STANDARD_CHECKLIST_ITEMS, generateDefaultChecklist } from '../data/defaultChecklist';
 import { DamagePhotoManager } from './DamagePhotoManager';
 import { useAuth } from '../context/AuthContext';
+import { useFleet } from '../context/FleetContext';
 import { supabase } from '../lib/supabase';
 import { VehicleChecklistIssue } from '../types';
 import {
@@ -41,6 +42,12 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
   onBaixarViatura,
 }) => {
   const { currentUser } = useAuth();
+  const { activeUnit } = useFleet();
+  // A unidade selecionada filtra a lista; não restringe o policial por lotação.
+  const unitVehicles = vehicles.filter((v) => {
+    const isMossoro = (v.batalhao || '').toLocaleLowerCase().includes('mossor');
+    return activeUnit === '3_cpm_rocam_mossoro' ? isMossoro : !isMossoro;
+  });
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
   const [dataHoraSaida, setDataHoraSaida] = useState<string>('');
   const [kmSaida, setKmSaida] = useState<number>(0);
@@ -58,7 +65,7 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
   const [issuesLoading, setIssuesLoading] = useState(false);
 
   // Selected vehicle object
-  const selectedVehicle = vehicles.find((v) => v.id === selectedVehicleId);
+  const selectedVehicle = unitVehicles.find((v) => v.id === selectedVehicleId);
 
   // Active cautela for selected vehicle, if any
   const selectedVehicleActiveCautela = activeCautelas.find(
@@ -77,7 +84,7 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
       setDataHoraSaida(localISO);
 
       // Find all vehicles eligible for cautela (OPERATIONAL or RESERVA and not already out)
-      const eligibleVehicles = vehicles.filter(
+      const eligibleVehicles = unitVehicles.filter(
         (v) =>
           (v.status === 'OPERACIONAL' || v.status === 'RESERVA') &&
           !activeCautelas.some((c) => c.viaturaId === v.id && c.status === 'EM_PATRULHAMENTO')
@@ -100,7 +107,7 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
 
       if (initialVehicleId && !isInitialVehicleOut) {
         setSelectedVehicleId(initialVehicleId);
-        const v = vehicles.find((veh) => veh.id === initialVehicleId);
+        const v = unitVehicles.find((veh) => veh.id === initialVehicleId);
         if (v) {
           setKmSaida(v.kmAtual);
           if (!currentUser && v.condutorPadrao) {
@@ -122,15 +129,15 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
             setCondutorNome(parts.slice(1).join(' ').replace(/\(RE.*\)/, '').trim());
           }
         }
-      } else if (vehicles.length > 0) {
-        setSelectedVehicleId(vehicles[0].id);
-        setKmSaida(vehicles[0].kmAtual);
+      } else if (unitVehicles.length > 0) {
+        setSelectedVehicleId(unitVehicles[0].id);
+        setKmSaida(unitVehicles[0].kmAtual);
       }
 
       setChecklist(generateDefaultChecklist());
       setFotosAvariasSaida([]);
     }
-  }, [isOpen, initialVehicleId]);
+  }, [isOpen, initialVehicleId, activeUnit]);
 
   useEffect(() => {
     let cancelled = false;
@@ -178,7 +185,7 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
   // When vehicle changes, update KM
   const handleVehicleChange = (newId: string) => {
     setSelectedVehicleId(newId);
-    const v = vehicles.find((veh) => veh.id === newId);
+    const v = unitVehicles.find((veh) => veh.id === newId);
     if (v) {
       setKmSaida(v.kmAtual);
     }
@@ -354,7 +361,7 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
               >
                 {/* Viaturas disponíveis para cautela */}
                 <optgroup label="Disponíveis para Cautela">
-                  {vehicles
+                  {unitVehicles
                     .filter(
                       (v) =>
                         (v.status === 'OPERACIONAL' || v.status === 'RESERVA') &&
@@ -368,11 +375,11 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
                 </optgroup>
 
                 {/* Viaturas já cauteladas em patrulhamento (bloqueadas) */}
-                {vehicles.some((v) =>
+                {unitVehicles.some((v) =>
                   activeCautelas.some((c) => c.viaturaId === v.id && c.status === 'EM_PATRULHAMENTO')
                 ) && (
                   <optgroup label="Indisponíveis - Já Cauteladas (Em Patrulhamento)">
-                    {vehicles
+                    {unitVehicles
                       .filter((v) =>
                         activeCautelas.some((c) => c.viaturaId === v.id && c.status === 'EM_PATRULHAMENTO')
                       )
@@ -390,9 +397,9 @@ export const CautelaModal: React.FC<CautelaModalProps> = ({
                 )}
 
                 {/* Viaturas baixadas */}
-                {vehicles.some((v) => v.status === 'BAIXADA') && (
+                {unitVehicles.some((v) => v.status === 'BAIXADA') && (
                   <optgroup label="Indisponíveis - Baixadas para Manutenção">
-                    {vehicles
+                    {unitVehicles
                       .filter((v) => v.status === 'BAIXADA')
                       .map((v) => (
                         <option key={v.id} value={v.id} disabled>
