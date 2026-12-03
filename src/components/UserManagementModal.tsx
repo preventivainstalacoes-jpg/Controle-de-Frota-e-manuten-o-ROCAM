@@ -1072,7 +1072,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => handleSendRecoveryEmail(u)
+                            onClick={() => handleSendRecoveryEmail(u)}
                             disabled={!u.email || recoveryActionUserId === u.id}
                             className="px-2 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={u.email ? `Enviar link de recuperação para ${u.email}` : 'Usuário sem e-mail cadastrado'}
