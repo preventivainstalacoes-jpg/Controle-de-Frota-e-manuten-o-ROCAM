@@ -22,6 +22,7 @@ import { DescautelaSelectModal } from './components/DescautelaSelectModal';
 import { CautelaDetailModal } from './components/CautelaDetailModal';
 import { DatabaseModal } from './components/DatabaseModal';
 import { TeamHub } from './components/TeamHub';
+import { MaterialBelicoPanel } from './components/MaterialBelicoPanel';
 import { Vehicle, MaintenanceRecord, MaintenanceCategory, CautelaRecord } from './types';
 import { Shield, Bike, Car, AlertTriangle, CheckCircle2, Lock, ArrowRight, ClipboardCheck, Users } from 'lucide-react';
 
@@ -527,6 +528,10 @@ function AppContent() {
 
         {activeTab === 'equipe' && (
           <TeamHub />
+        )}
+
+        {activeTab === 'material-belico' && (
+          <MaterialBelicoPanel />
         )}
 
         {activeTab === 'relatorio-diario' && (
