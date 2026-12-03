@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { UserProfile, UserRole } from '../types';
+import { useFleet } from '../context/FleetContext';
+import { CautelaRecord, UserProfile, UserRole } from '../types';
 import {
   X,
   Users,
@@ -23,7 +24,8 @@ import {
   Clock,
   Wrench,
   Upload,
-  FileText
+  FileText,
+  History
 } from 'lucide-react';
 
 interface UserManagementModalProps {
@@ -52,6 +54,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   onClose,
   initialTab = 'list',
 }) => {
+  const { cautelas } = useFleet();
   const {
     users,
     currentUser,
@@ -103,6 +106,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   const [newUserPassword, setNewUserPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
+  const [historyUser, setHistoryUser] = useState<UserProfile | null>(null);
   const [editForm, setEditForm] = useState({ name: '', graduacao: '', re: '', email: '', username: '', pelotao: '', role: 'OPERADOR' as UserRole });
 
   // Pending user approval & rejection state
@@ -125,6 +129,11 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   if (!isOpen) return null;
 
   const otherUsers = users.filter((u) => u.id !== currentUser?.id);
+  const normalizeRE = (value?: string) => (value || '').replace(/\\D/g, '');
+  const individualCautelas: CautelaRecord[] = historyUser
+    ? cautelas.filter((c) => normalizeRE(c.condutorRE) === normalizeRE(historyUser.re))
+      .sort((a, b) => new Date(b.dataHoraSaida).getTime() - new Date(a.dataHoraSaida).getTime())
+    : [];
   const operatorUsers = users.filter((u) => u.role === 'OPERADOR' && u.id !== currentUser?.id);
 
   const showToast = (text: string, type: 'success' | 'error') => {
@@ -1054,7 +1063,16 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
 
                           <button
                             type="button"
-                            onClick={() => handleSendRecoveryEmail(u)}
+                            onClick={() => setHistoryUser(u)}
+                            className="px-2 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-bold transition cursor-pointer"
+                            title={`Consultar histórico de cautelas de ${u.name}`}
+                          >
+                            <span className="flex items-center gap-1"><History className="w-3.5 h-3.5" /><span className="hidden lg:inline">Histórico</span></span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleSendRecoveryEmail(u)
                             disabled={!u.email || recoveryActionUserId === u.id}
                             className="px-2 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-bold transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                             title={u.email ? `Enviar link de recuperação para ${u.email}` : 'Usuário sem e-mail cadastrado'}
@@ -1754,6 +1772,64 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
             </div>
           </div>
         )}
+
+      {historyUser && (
+        <div className="fixed inset-0 z-[80] bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+          <section className="w-full max-w-3xl max-h-[90vh] overflow-hidden rounded-2xl border border-cyan-500/30 bg-zinc-900 shadow-2xl flex flex-col">
+            <header className="p-4 border-b border-zinc-800 flex items-center justify-between gap-3 bg-zinc-950/70">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-300"><History className="w-5 h-5" /></div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-bold text-white">Histórico individual de cautelas</h3>
+                  <p className="text-xs text-zinc-400 truncate">{historyUser.name} · RE {historyUser.re}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setHistoryUser(null)} className="p-2 rounded-lg text-zinc-400 hover:bg-zinc-800" aria-label="Fechar histórico"><X className="w-4 h-4" /></button>
+            </header>
+            <div className="p-4 overflow-y-auto space-y-3">
+              <div className="flex items-center justify-between text-xs text-zinc-400">
+                <span>{individualCautelas.length} registro(s) encontrado(s)</span>
+                <span>Ativas e concluídas</span>
+              </div>
+              {individualCautelas.length === 0 ? (
+                <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-8 text-center">
+                  <History className="w-8 h-8 mx-auto mb-2 text-zinc-600" />
+                  <p className="text-sm font-semibold text-zinc-300">Nenhuma cautela encontrada</p>
+                  <p className="text-xs text-zinc-500 mt-1">Não há cautelas vinculadas à RE deste militar.</p>
+                </div>
+              ) : individualCautelas.map((c) => (
+                <article key={c.id} className="rounded-xl border border-zinc-800 bg-zinc-950/70 p-3.5 space-y-2">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div>
+                      <h4 className="text-sm font-bold text-white">{c.prefixoViatura} <span className="text-xs font-normal text-zinc-400">· {c.modeloViatura}</span></h4>
+                      <p className="text-[11px] text-zinc-500 font-mono">Termo: {c.numeroTermo}</p>
+                    </div>
+                    <span className={`self-start px-2 py-1 rounded-full text-[10px] font-bold border ${c.status === 'EM_PATRULHAMENTO' ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : 'bg-zinc-800 text-zinc-300 border-zinc-700'}`}>
+                      {c.status === 'EM_PATRULHAMENTO' ? 'EM SERVIÇO' : 'CONCLUÍDA'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-zinc-300">
+                    <div><span className="text-zinc-500">Saída: </span>{c.dataHoraSaida ? new Date(c.dataHoraSaida).toLocaleString('pt-BR') : '—'}</div>
+                    <div><span className="text-zinc-500">Retorno: </span>{c.dataHoraRetorno ? new Date(c.dataHoraRetorno).toLocaleString('pt-BR') : 'Ainda não devolvida'}</div>
+                    <div><span className="text-zinc-500">KM saída: </span>{Number(c.kmSaida || 0).toLocaleString('pt-BR')}</div>
+                    <div><span className="text-zinc-500">KM retorno: </span>{c.kmRetorno != null ? Number(c.kmRetorno).toLocaleString('pt-BR') : '—'}</div>
+                  </div>
+                  {(c.observacoesSaida || c.observacoesRetorno || c.descricaoAvaria) && (
+                    <div className="border-t border-zinc-800 pt-2 text-xs text-zinc-400 space-y-1">
+                      {c.observacoesSaida && <p><span className="text-zinc-500">Observação saída: </span>{c.observacoesSaida}</p>}
+                      {c.observacoesRetorno && <p><span className="text-zinc-500">Observação retorno: </span>{c.observacoesRetorno}</p>}
+                      {c.descricaoAvaria && <p className="text-amber-300"><span className="text-zinc-500">Avaria: </span>{c.descricaoAvaria}</p>}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+            <footer className="p-3 border-t border-zinc-800 flex justify-end">
+              <button type="button" onClick={() => setHistoryUser(null)} className="px-4 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold">Fechar</button>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {userToEdit && (
         <div className="absolute inset-0 z-[70] overflow-y-auto bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
