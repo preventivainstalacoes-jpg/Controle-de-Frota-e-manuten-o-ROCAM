@@ -64,6 +64,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     toggleUserActive,
     updateUser,
     changePassword,
+    reset3CpmPasswords,
     approveUser,
     rejectUser,
     pendingUsers,
@@ -77,6 +78,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
   const [bulkResult, setBulkResult] = useState<string[]>([]);
   const [bulkPdfName, setBulkPdfName] = useState('');
   const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [isBulkResettingPasswords, setIsBulkResettingPasswords] = useState(false);
   const [bulkPdfError, setBulkPdfError] = useState('');
 
   useEffect(() => {
@@ -509,6 +511,28 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
     }
   };
 
+  const handleBulkReset3CpmPasswords = async () => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      showToast('Somente Administrador pode executar esta operação.', 'error');
+      return;
+    }
+    const confirmed = window.confirm(
+      'Confirma redefinir as senhas de todos os militares ativos da 3ª CPM? Cada senha passará a ser a própria matrícula/RE, somente números. Cleyton Lopes e Coito serão excluídos. Os usuários deverão trocar a senha após o primeiro acesso.'
+    );
+    if (!confirmed) return;
+    setIsBulkResettingPasswords(true);
+    const result = await reset3CpmPasswords();
+    setIsBulkResettingPasswords(false);
+    if (result.success) {
+      showToast(`Redefinição concluída: ${result.updated || 0} senhas atualizadas; ${result.skipped || 0} ignoradas.`, 'success');
+    } else {
+      showToast(
+        result.error || `Processamento parcial: ${result.updated || 0} atualizadas, ${result.skipped || 0} ignoradas e ${result.failed || 0} falhas.`,
+        'error'
+      );
+    }
+  };
+
   const handleToggleActive = async (user: UserProfile) => {
     const res = await toggleUserActive(user.id);
     if (res.success) {
@@ -847,6 +871,29 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
                   </p>
                 </div>
               </div>
+
+              {currentUser?.role === 'ADMIN' && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-amber-500/30 bg-amber-500/5">
+                  <div className="text-xs">
+                    <div className="font-bold text-amber-300 flex items-center gap-2">
+                      <KeyRound className="w-4 h-4" />
+                      Redefinir senhas — 3ª CPM ROCAM
+                    </div>
+                    <p className="text-zinc-300 mt-1">
+                      Define a senha de cada militar como sua própria matrícula/RE (somente números). Não altera cadastro, função ou histórico. Cleyton Lopes e Coito ficam de fora.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleBulkReset3CpmPasswords}
+                    disabled={isBulkResettingPasswords}
+                    className="shrink-0 px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-zinc-950 font-bold text-xs transition flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <KeyRound className="w-4 h-4" />
+                    {isBulkResettingPasswords ? 'Redefinindo...' : 'Redefinir senhas da 3ª CPM'}
+                  </button>
+                </div>
+              )}
 
               {/* Batch Selection Action Bar & Global Exclusion Tools */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl bg-zinc-950 border border-zinc-800 text-xs">
