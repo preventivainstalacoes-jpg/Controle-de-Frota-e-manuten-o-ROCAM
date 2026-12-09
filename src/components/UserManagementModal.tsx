@@ -517,7 +517,7 @@ export const UserManagementModal: React.FC<UserManagementModalProps> = ({
       return;
     }
     const confirmed = window.confirm(
-      'Confirma redefinir as senhas de todos os militares ativos da 3ª CPM? Cada senha passará a ser a própria matrícula/RE, somente números. Cleyton Lopes e Coito serão excluídos. Os usuários deverão trocar a senha após o primeiro acesso.'
+      'Confirma redefinir as senhas de todos os militares ativos da 3ª CPM? Cada senha passará a ser a própria matrícula/RE, somente números. Cleyton Lopes e Coito serão excluídos. Recomenda-se que cada usuário troque a senha imediatamente após o primeiro acesso.'
     );
     if (!confirmed) return;
     setIsBulkResettingPasswords(true);
