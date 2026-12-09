@@ -56,6 +56,7 @@ interface AuthContextType {
   deleteMultipleUsers: (userIds: string[]) => Promise<{ success: boolean; deletedCount: number; error?: string }>;
   deleteOwnAccount: (password: string) => Promise<{ success: boolean; error?: string }>;
   changePassword: (userId: string, newPass: string) => Promise<{ success: boolean; error?: string }>;
+  reset3CpmPasswords: () => Promise<{ success: boolean; updated?: number; skipped?: number; failed?: number; total?: number; error?: string }>;
   sendPasswordRecoveryEmail: (userId: string) => Promise<{ success: boolean; error?: string }>;
   generatePasswordRecoveryLink: (userId: string) => Promise<{ success: boolean; link?: string; error?: string }>;
   resetPasswordByRecovery: (
@@ -796,6 +797,34 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const reset3CpmPasswords = async (): Promise<{ success: boolean; updated?: number; skipped?: number; failed?: number; total?: number; error?: string }> => {
+    if (!currentUser || currentUser.role !== 'ADMIN') {
+      return { success: false, error: 'Somente Administrador pode redefinir as senhas.' };
+    }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (!accessToken) return { success: false, error: 'Sessão do administrador expirada. Entre novamente.' };
+      const { data, error } = await supabase.functions.invoke('admin-user-management', {
+        body: { action: 'bulk_reset_3cpm_passwords' },
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      if (error || !data?.success) {
+        return {
+          success: false,
+          total: data?.total,
+          updated: data?.updated,
+          skipped: data?.skipped,
+          failed: data?.failed,
+          error: data?.error || error?.message || 'Não foi possível redefinir as senhas.'
+        };
+      }
+      return { success: true, total: data.total, updated: data.updated, skipped: data.skipped, failed: data.failed };
+    } catch (e: any) {
+      return { success: false, error: e?.message || 'Não foi possível redefinir as senhas.' };
+    }
+  };
+
   const sendPasswordRecoveryEmail = async (userId: string): Promise<{ success: boolean; error?: string }> => {
     if (!currentUser || currentUser.role !== 'ADMIN') {
       return { success: false, error: 'Somente Administrador pode enviar links de recuperação.' };
@@ -1026,6 +1055,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         deleteMultipleUsers,
         deleteOwnAccount,
         changePassword,
+        reset3CpmPasswords,
         sendPasswordRecoveryEmail,
         generatePasswordRecoveryLink,
         resetPasswordByRecovery,
