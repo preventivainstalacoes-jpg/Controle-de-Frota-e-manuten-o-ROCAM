@@ -29,6 +29,7 @@ function AppContent() {
   const {
     activeTab,
     setActiveTab,
+    activeUnit,
     vehicles,
     allVehicles,
     addVehicle,
@@ -362,6 +363,57 @@ function AppContent() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <PushNotificationSetup currentUser={currentUser} />
         <DescautelaAlarm currentUser={currentUser} cautelas={cautelas} />
+
+        {/* Consulta pública da situação das cautelas para todos os perfis */}
+        {activeTab === 'frota' && (
+          <section className="mb-6 rounded-2xl border border-emerald-700/40 bg-zinc-900/80 p-4 sm:p-5 shadow-lg">
+            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+                  <Users className="h-4 w-4 text-emerald-400" />
+                  Viaturas atualmente cauteladas
+                </h2>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Confira o militar responsável por cada viatura em serviço.
+                </p>
+              </div>
+              <span className="w-fit rounded-full border border-emerald-700/50 bg-emerald-950/50 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
+                {activeUnit === '3_cpm_rocam_mossoro' ? '3ª CPM ROCAM Mossoró' : 'Batalhão ROCAM Natal'}
+              </span>
+            </div>
+
+            {cautelas.filter((c) => c.status === 'EM_PATRULHAMENTO').length === 0 ? (
+              <p className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-3 py-4 text-center text-xs text-zinc-400">
+                Nenhuma viatura consta cautelada nesta unidade no momento.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {cautelas
+                  .filter((c) => c.status === 'EM_PATRULHAMENTO')
+                  .sort((a, b) => a.prefixoViatura.localeCompare(b.prefixoViatura, 'pt-BR'))
+                  .map((c) => (
+                    <div key={c.id} className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-extrabold text-amber-300">{c.prefixoViatura}</span>
+                        <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                          Em serviço
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs font-semibold text-zinc-100">
+                        {c.condutorGraduacao} {c.condutorNome}
+                      </p>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        RE: {c.condutorRE || 'Não informado'}
+                      </p>
+                      <p className="mt-1 text-[11px] text-zinc-500">
+                        Saída: {new Date(c.dataHoraSaida).toLocaleString('pt-BR')}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Banner Informativo de Perfil Operador */}
         {isOperator && activeTab === 'frota' && (
