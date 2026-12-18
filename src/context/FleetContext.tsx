@@ -56,7 +56,7 @@ interface FleetContextType {
 
   // Actions
   addVehicle: (vehicleData: Omit<Vehicle, 'id' | 'dataUltimaAtualizacaoKm'>) => void;
-  updateVehicle: (id: string, updates: Partial<Vehicle>) => void;
+  updateVehicle: (id: string, updates: Partial<Vehicle>) => Promise<boolean>;
   markVehicleDown: (id: string, reason: string) => Promise<boolean>;
   deleteVehicle: (id: string) => Promise<boolean>;
   updateOdometer: (id: string, newKm: number, observacao?: string) => void;
@@ -304,10 +304,50 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     supabase.from('vehicles').insert({id:newVehicle.id,unit_id:newVehicle.batalhao?.toLowerCase().includes('mossor')?'3_cpm_rocam_mossoro':'batalhao_rocam_natal',vehicle_type:toDbVehicleType(newVehicle.tipo),prefix:newVehicle.prefixo,plate:newVehicle.placa,brand:newVehicle.marca,model:newVehicle.modelo,year:newVehicle.ano,mileage:newVehicle.kmAtual,status:toDbVehicleStatus(newVehicle.status),notes:newVehicle.observacoes||''}).then(({error})=>{if(error)console.error('Erro ao salvar viatura:',error)});
   };
 
-  const updateVehicle = (id: string, updates: Partial<Vehicle>) => {
-    setVehicles((prev) => prev.map((v) => (v.id === id ? { ...v, ...updates } : v)));
-    const db:any={}; if(updates.prefixo!==undefined)db.prefix=updates.prefixo;if(updates.placa!==undefined)db.plate=updates.placa;if(updates.marca!==undefined)db.brand=updates.marca;if(updates.modelo!==undefined)db.model=updates.modelo;if(updates.ano!==undefined)db.year=updates.ano;if(updates.kmAtual!==undefined)db.mileage=updates.kmAtual;if(updates.status!==undefined)db.status=toDbVehicleStatus(updates.status);if(Object.prototype.hasOwnProperty.call(updates,'motivoBaixa'))db.motivo_baixa=updates.motivoBaixa ?? null;if(updates.observacoes!==undefined)db.notes=updates.observacoes;if(updates.batalhao!==undefined)db.unit_id=updates.batalhao.toLowerCase().includes('mossor')?'3_cpm_rocam_mossoro':'batalhao_rocam_natal';
-    if(Object.keys(db).length)supabase.from('vehicles').update(db).eq('id',id).then(({error})=>{if(error)console.error('Erro ao atualizar viatura:',error)});
+  const updateVehicle = async (id: string, updates: Partial<Vehicle>): Promise<boolean> => {
+    const db: Record<string, unknown> = {};
+    if (updates.prefixo !== undefined) db.prefix = updates.prefixo;
+    if (updates.placa !== undefined) db.plate = updates.placa;
+    if (updates.marca !== undefined) db.brand = updates.marca;
+    if (updates.modelo !== undefined) db.model = updates.modelo;
+    if (updates.ano !== undefined) db.year = updates.ano;
+    if (updates.kmAtual !== undefined) db.mileage = updates.kmAtual;
+    if (updates.status !== undefined) db.status = toDbVehicleStatus(updates.status);
+    if (Object.prototype.hasOwnProperty.call(updates, 'motivoBaixa')) db.motivo_baixa = updates.motivoBaixa ?? null;
+    if (updates.observacoes !== undefined) db.notes = updates.observacoes;
+    if (updates.batalhao !== undefined) {
+      db.unit_id = updates.batalhao.toLowerCase().includes('mossor')
+        ? '3_cpm_rocam_mossoro'
+        : 'batalhao_rocam_natal';
+    }
+
+    if (Object.keys(db).length === 0) return true;
+
+    try {
+      // Persist first and request the updated row back. This detects both RLS
+      // rejections and silent zero-row updates before changing the local UI.
+      const { data, error } = await supabase
+        .from('vehicles')
+        .update(db)
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data?.id) {
+        throw new Error('O banco de dados não confirmou a atualização da viatura. Verifique as permissões do usuário e tente novamente.');
+      }
+
+      setVehicles((prev) => prev.map((vehicle) =>
+        vehicle.id === id ? { ...vehicle, ...updates } : vehicle
+      ));
+      return true;
+    } catch (error) {
+      console.error('Erro ao atualizar viatura no Supabase:', error);
+      const message = error instanceof Error ? error.message : 'Erro desconhecido ao gravar a viatura.';
+      window.alert(`Não foi possível atualizar a viatura. Nenhuma alteração foi confirmada. Motivo: ${message}`);
+      return false;
+    }
   };
 
   const markVehicleDown = async (id: string, reason: string): Promise<boolean> => {
