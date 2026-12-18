@@ -157,6 +157,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({
   }, [allVehicles.map((vehicle) => vehicle.id).join('|')]);
   const [releaseCorrectionConfirmed, setReleaseCorrectionConfirmed] = useState(false);
   const [releaseServiceDetails, setReleaseServiceDetails] = useState('');
+  const [statusSaving, setStatusSaving] = useState(false);
   const [statusModal, setStatusModal] = useState<{
     vehicle: Vehicle;
     targetStatus: VehicleStatus;
@@ -226,7 +227,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({
 
   const handleConfirmStatusChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!statusModal) return;
+    if (!statusModal || statusSaving) return;
     if (!canMarkVehicleDown) return;
     // Operador e Adjunto só podem registrar a BAIXA. Liberação e demais
     // mudanças de situação permanecem restritas aos perfis autorizados.
@@ -234,52 +235,66 @@ export const VehicleList: React.FC<VehicleListProps> = ({
     if (statusModal.targetStatus === 'OPERACIONAL' && !canReleaseToService) return;
     if (statusModal.targetStatus === 'OPERACIONAL' && (!releaseCorrectionConfirmed || !releaseServiceDetails.trim())) return;
 
-    if ((isOperator || isAdjunto) && statusModal.targetStatus === 'BAIXADA') {
-      const saved = await markVehicleDown(statusModal.vehicle.id, statusModal.reason);
-      if (saved) {
-        logActivity({
-          tipo: 'AVARIA',
-          titulo: `Viatura Baixada: ${statusModal.vehicle.prefixo}`,
-          descricao: `Status alterado para BAIXADA. Motivo: ${statusModal.reason.trim() || 'Não informado'}.`,
-          usuarioNome: currentUser?.name || 'Policial',
-          usuarioRE: currentUser?.re || '',
-          usuarioRole: currentUser?.role || 'OPERADOR',
-          badge: statusModal.vehicle.prefixo,
-          linkTab: 'frota',
-        });
-        setStatusModal(null);
+    setStatusSaving(true);
+    try {
+      if ((isOperator || isAdjunto) && statusModal.targetStatus === 'BAIXADA') {
+        const saved = await markVehicleDown(statusModal.vehicle.id, statusModal.reason);
+        if (saved) {
+          logActivity({
+            tipo: 'AVARIA',
+            titulo: `Viatura Baixada: ${statusModal.vehicle.prefixo}`,
+            descricao: `Status alterado para BAIXADA. Motivo: ${statusModal.reason.trim() || 'Não informado'}.`,
+            usuarioNome: currentUser?.name || 'Policial',
+            usuarioRE: currentUser?.re || '',
+            usuarioRole: currentUser?.role || 'OPERADOR',
+            badge: statusModal.vehicle.prefixo,
+            linkTab: 'frota',
+          });
+          setStatusModal(null);
+        }
+        return;
       }
-      return;
-    }
 
-    if (statusModal.targetStatus === 'BAIXADA' || statusModal.targetStatus === 'EM_MANUTENCAO' || statusModal.targetStatus === 'MANUTENCAO_EXTERNA') {
-      updateVehicle(statusModal.vehicle.id, {
-        status: statusModal.targetStatus,
-        motivoBaixa: statusModal.reason.trim() || (statusModal.targetStatus === 'BAIXADA' ? 'Constatada falha operacional / avaria.' : statusModal.targetStatus === 'MANUTENCAO_EXTERNA' ? 'Oficina externa não informada — manutenção em andamento.' : 'Encaminhada para oficina interna / manutenção.'),
-      });
-    } else {
-      updateVehicle(statusModal.vehicle.id, {
-        status: statusModal.targetStatus,
-        motivoBaixa: undefined,
-      });
-    }
+      const updates: Partial<Vehicle> = statusModal.targetStatus === 'BAIXADA' ||
+        statusModal.targetStatus === 'EM_MANUTENCAO' ||
+        statusModal.targetStatus === 'MANUTENCAO_EXTERNA'
+        ? {
+            status: statusModal.targetStatus,
+            motivoBaixa: statusModal.reason.trim() ||
+              (statusModal.targetStatus === 'BAIXADA'
+                ? 'Constatada falha operacional / avaria.'
+                : statusModal.targetStatus === 'MANUTENCAO_EXTERNA'
+                  ? 'Oficina externa não informada — manutenção em andamento.'
+                  : 'Encaminhada para oficina interna / manutenção.'),
+          }
+        : {
+            status: statusModal.targetStatus,
+            motivoBaixa: undefined,
+          };
 
-    const statusLabel = statusModal.targetStatus === 'OPERACIONAL'
-      ? 'PRONTA PARA O SERVIÇO'
-      : statusModal.targetStatus.replace(/_/g, ' ');
-    logActivity({
-      tipo: statusModal.targetStatus === 'BAIXADA' ? 'AVARIA' : 'SISTEMA',
-      titulo: `Viatura ${statusLabel}: ${statusModal.vehicle.prefixo}`,
-      descricao: statusModal.targetStatus === 'OPERACIONAL'
-        ? `Defeito corrigido: SIM. Serviço executado: ${releaseServiceDetails.trim()}.`
-        : `Situação alterada para ${statusLabel}. Motivo: ${statusModal.reason.trim() || 'Não informado'}.`,
-      usuarioNome: currentUser?.name || 'Policial Militar',
-      usuarioRE: currentUser?.re || '',
-      usuarioRole: currentUser?.role || 'OPERADOR',
-      badge: statusModal.vehicle.prefixo,
-      linkTab: 'frota',
-    });
-    setStatusModal(null);
+      // Do not log success or close the dialog until Supabase confirms the row.
+      const saved = await updateVehicle(statusModal.vehicle.id, updates);
+      if (!saved) return;
+
+      const statusLabel = statusModal.targetStatus === 'OPERACIONAL'
+        ? 'PRONTA PARA O SERVIÇO'
+        : statusModal.targetStatus.replace(/_/g, ' ');
+      logActivity({
+        tipo: statusModal.targetStatus === 'BAIXADA' ? 'AVARIA' : 'SISTEMA',
+        titulo: `Viatura ${statusLabel}: ${statusModal.vehicle.prefixo}`,
+        descricao: statusModal.targetStatus === 'OPERACIONAL'
+          ? `Defeito corrigido: SIM. Serviço executado: ${releaseServiceDetails.trim()}.`
+          : `Situação alterada para ${statusLabel}. Motivo: ${statusModal.reason.trim() || 'Não informado'}.`,
+        usuarioNome: currentUser?.name || 'Policial Militar',
+        usuarioRE: currentUser?.re || '',
+        usuarioRole: currentUser?.role || 'OPERADOR',
+        badge: statusModal.vehicle.prefixo,
+        linkTab: 'frota',
+      });
+      setStatusModal(null);
+    } finally {
+      setStatusSaving(false);
+    }
   };
 
   return (
@@ -1530,9 +1545,10 @@ export const VehicleList: React.FC<VehicleListProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 text-xs font-bold rounded-lg shadow bg-amber-500 hover:bg-amber-400 text-zinc-950 transition cursor-pointer"
+                  disabled={statusSaving}
+                  className="px-4 py-1.5 text-xs font-bold rounded-lg shadow bg-amber-500 hover:bg-amber-400 disabled:opacity-60 disabled:cursor-not-allowed text-zinc-950 transition cursor-pointer"
                 >
-                  Salvar Alteração de Status
+                  {statusSaving ? 'Gravando no sistema...' : 'Salvar Alteração de Status'}
                 </button>
               </div>
             </form>
