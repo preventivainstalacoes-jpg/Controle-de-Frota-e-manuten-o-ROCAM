@@ -1378,6 +1378,14 @@ export const VehicleList: React.FC<VehicleListProps> = ({
                 <div className="rounded-lg bg-zinc-900 p-3"><div className="text-[10px] uppercase text-zinc-500">KM atual</div><div className="text-xl font-bold text-white">{Number(vehicle.kmAtual || 0).toLocaleString('pt-BR')}</div></div>
               </div>
               <div className="overflow-y-auto p-5 space-y-3">
+                {(isAdmin || isMechanic) && (
+                  <VehicleChecklistIssuesPanel
+                    vehicles={[vehicle]}
+                    currentUserId={currentUser?.id}
+                    currentUserName={currentUser?.name}
+                    currentUserRE={currentUser?.re}
+                  />
+                )}
                 {historyItems.length === 0 ? (
                   <div className="rounded-xl border border-dashed border-zinc-700 p-8 text-center">
                     <History className="w-8 h-8 text-zinc-600 mx-auto mb-2" />
