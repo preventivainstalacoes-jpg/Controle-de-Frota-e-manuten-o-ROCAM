@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { TeamProvider, useTeam } from './context/TeamContext';
 import { LoginScreen } from './components/LoginScreen';
 import { PushNotificationSetup } from './components/PushNotificationSetup';
-import { DescautelaAlarm, DescautelaAlarmButton } from './components/DescautelaAlarm';
+import { DescautelaAlarm } from './components/DescautelaAlarm';
 import { Header } from './components/Header';
 import { VehicleList } from './components/VehicleList';
 import { VehicleChecklistIssuesPanel } from './components/VehicleChecklistIssuesPanel';
@@ -408,15 +408,6 @@ function AppContent() {
                       <p className="mt-1 text-[11px] text-zinc-500">
                         Saída: {new Date(c.dataHoraSaida).toLocaleString('pt-BR')}
                       </p>
-                      {(isAdmin || currentUser?.role === 'ADJUNTO') && (
-                        <div className="mt-3">
-                          <DescautelaAlarmButton
-                            currentUser={currentUser}
-                            cautela={c}
-                            canManageAlarms={true}
-                          />
-                        </div>
-                      )}
                     </div>
                   ))}
               </div>
