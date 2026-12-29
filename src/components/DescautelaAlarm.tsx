@@ -220,7 +220,7 @@ export function DescautelaAlarmButton({ currentUser, cautela, canManageAlarms = 
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toUpperCase();
-  const canSend = canManageAlarms || ['ADMIN', 'ADMINISTRADOR', 'ADJUNTO'].includes(normalizedRole);
+  const canSend = canManageAlarms || ['ADMIN', 'ADMINISTRADOR', 'ADJUNTO', 'MECANICO'].includes(normalizedRole);
 
   if (cautela.status !== 'EM_PATRULHAMENTO') return null;
 
